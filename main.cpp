@@ -25,7 +25,7 @@ void run(std::string source)
     if (has_error) return;
 
     Resolver resolver(interpreter);
-    resolver.resolve(stmts);
+    resolver.resolve_program(stmts);
 
     if (has_error) return;
 

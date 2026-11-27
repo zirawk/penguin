@@ -99,7 +99,7 @@ void Interpreter::visit(const Assign &o)
     } else {
         global->assign(o.name, val);
     }
-    // result = std::move(val);
+    result = std::move(val);
 }
 
 // 与 Lua 相似，逻辑运算的结果未必是布尔值
@@ -226,7 +226,6 @@ void Interpreter::visit(const Literal &o)
 
 void Interpreter::visit(const Variable &o)
 {
-    // result = env->get(o.name);
     auto it = locals.find(&o);
     if (it != locals.end()) {
         result = env->get_at(it->second, o.name);

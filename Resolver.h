@@ -23,12 +23,15 @@ private:
 
     void begin_scope();
     void end_scope();
-    void define (const Token &name);
+    void declare(const Token &name);
+
+    void resolve(const std::unique_ptr<Expr> &expr);
+    void resolve(const std::unique_ptr<Stmt> &stmt);
+    void resolve_statements(const std::vector<std::unique_ptr<Stmt>> &stmts);
 
     // 从 Assign/Variable 的 visit() 调用
     // 因此有 name.type == IDENTIFIER
-    // 若 name 对应局部变量，调用 Interpreter::resolve 将 expr 与嵌套深度绑定
-    // 否则不作绑定，运行时在 global 查找
+    // 调用 Interpreter::resolve 将 expr 与嵌套深度绑定
     void resolve_local(const Expr &expr, const Token &name);
 
     void resolve_function(const FuncDeclStmt &func, FuncType type);
@@ -55,11 +58,8 @@ private:
     virtual void visit(const PrintStmt &o) override;
 public:
     Resolver(Interpreter &interp);
-
-    void resolve(const std::unique_ptr<Expr> &expr);
-    void resolve(const std::unique_ptr<Stmt> &stmt);
-    void resolve(const std::vector<std::unique_ptr<Stmt>> &stmts);
-
+    
+    void resolve_program(const std::vector<std::unique_ptr<Stmt>> &stmts);
 };
 
 #endif // RESOLVER_H

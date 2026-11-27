@@ -1,3 +1,4 @@
+#include "Stmt.h"
 #include "error.h"
 #include "Resolver.h"
 #include "Interpreter.h"
@@ -5,21 +6,6 @@
 
 Resolver::Resolver(Interpreter &interp)
     : interpreter(interp), current_func(NONE), in_loop(false) {}
-
-void Resolver::resolve(const std::unique_ptr<Expr> &expr)
-{
-    expr->accept(*this);
-}
-
-void Resolver::resolve(const std::unique_ptr<Stmt> &stmt)
-{
-    stmt->accept(*this);
-}
-
-void Resolver::resolve(const std::vector<std::unique_ptr<Stmt>> &stmts)
-{
-    for (const auto &stmt : stmts) resolve(stmt);
-}
 
 void Resolver::begin_scope()
 {
@@ -31,12 +17,40 @@ void Resolver::end_scope()
     scopes.pop_back();
 }
 
-void Resolver::define(const Token &name)
+void Resolver::declare(const Token &name)
 {
-    if (scopes.empty()) return;
-    scopes[scopes.size() - 1].insert(name.lexeme);
+    auto &scope = scopes.back();
+    auto it = scope.find(name.lexeme);
+    if (it == scope.end()) {
+        scope.insert(name.lexeme);
+    } else {
+        error(name, "Redeclaration.");
+    }
 }
 
+void Resolver::resolve(const std::unique_ptr<Expr> &expr)
+{
+    expr->accept(*this);
+}
+
+void Resolver::resolve(const std::unique_ptr<Stmt> &stmt)
+{
+    stmt->accept(*this);
+}
+
+void Resolver::resolve_statements(const std::vector<std::unique_ptr<Stmt>> &stmts)
+{
+    // 解析前，扫描所有函数声明并登记
+    for (const auto &stmt : stmts) {
+        // dynamic_cast 不加 const 是安全的，因 stmt.get() 返回非 const 指针
+        if (auto *f = dynamic_cast<FuncDeclStmt *>(stmt.get()))
+            declare(f->name);
+    }
+
+    for (const auto &stmt : stmts) resolve(stmt);
+}
+
+// 将 expr 距离最内层的距离传递给 Interpreter
 void Resolver::resolve_local(const Expr &expr, const Token &name)
 {
     for (int i = scopes.size() - 1; i >= 0; --i) {
@@ -56,8 +70,8 @@ void Resolver::resolve_function(const FuncDeclStmt &func, FuncType type)
     in_loop = false;
 
     begin_scope();
-    for (const Token &param : func.params) define(param);
-    resolve(func.body);
+    for (const Token &param : func.params) declare(param);
+    resolve_statements(func.body);
     end_scope();
 
     in_loop = outer_loop;
@@ -113,19 +127,20 @@ void Resolver::visit(const ExprStmt &o)
 void Resolver::visit(const VarDeclStmt &o)
 {
     if (o.initializer) resolve(o.initializer);
-    define(o.name);
+    declare(o.name);
 }
 
 void Resolver::visit(const FuncDeclStmt &o)
 {
-    define(o.name);
+    // 函数已在进入作用域时登记，无需重复声明
+    // declare(o.name);
     resolve_function(o, FUNCTION);
 }
 
 void Resolver::visit(const BlockStmt &o)
 {
     begin_scope();
-    resolve(o.stmts);
+    resolve_statements(o.stmts);
     end_scope();
 }
 
@@ -185,3 +200,9 @@ void Resolver::visit(const PrintStmt &o)
     resolve(o.expr);
 }
 
+void Resolver::resolve_program(const std::vector<std::unique_ptr<Stmt>> &stmts)
+{
+    begin_scope();
+    resolve_statements(stmts);
+    end_scope();
+}
