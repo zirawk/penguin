@@ -29,18 +29,22 @@ private:
 
     // Visit expressions
     virtual void visit(const Assign &o) override;
+    virtual void visit(const Set &o) override;
     virtual void visit(const Logical &o) override;
     virtual void visit(const Binary &o) override;
     virtual void visit(const Unary &o) override;
     virtual void visit(const Call &o) override;
+    virtual void visit(const Get &o) override;
     virtual void visit(const Grouping &o) override;
     virtual void visit(const Literal &o) override;
     virtual void visit(const Variable &o) override;
+    virtual void visit(const This &o) override;
 
     // Visit statements
     virtual void visit(const ExprStmt &o) override;
     virtual void visit(const VarDeclStmt &o) override;
     virtual void visit(const FuncDeclStmt &o) override;
+    virtual void visit(const ClassDeclStmt &o) override;
     virtual void visit(const BlockStmt &o) override;
     virtual void visit(const IfStmt &o) override;
     virtual void visit(const WhileStmt &o) override;
@@ -52,9 +56,7 @@ private:
 public:
     Interpreter();
 
-    // expr 为 Assign/Variable
-    // 将 expr 对应的 depth 存入 locals
-    void resolve(const Expr &expr, int depth);
+    void commit_locals(std::unordered_map<const Expr *, int> locals_);
 
     void execute_block(const std::vector<std::unique_ptr<Stmt>> &stmts, std::shared_ptr<Environment> nenv);
     void interpret(std::vector<std::unique_ptr<Stmt>> stmts);

@@ -1,12 +1,22 @@
 #include "Func.h"
 #include "Environment.h"
 #include "Interpreter.h"
+#include "Instance.h"
 #include <cassert>
 #include <memory>
 #include <variant>
 
 Func::Func(const FuncDeclStmt *decl_, std::shared_ptr<Environment> closure_)
     : decl(decl_), closure(closure_) {}
+
+std::shared_ptr<Func> Func::bind(std::shared_ptr<Instance> object)
+{
+    // 以原闭包为外层创建新环境，绑定指向 object 的 this
+    auto env = std::make_shared<Environment>(closure);
+    env->define("this", std::move(object));
+    // 将新环境作为方法的闭包
+    return std::make_shared<Func>(decl, std::move(env));
+}
 
 unsigned Func::arity()
 {
@@ -33,7 +43,7 @@ Value Func::call(Interpreter &interp, const std::vector<Value> &args)
     return std::monostate{};
 }
 
-std::string Func::str()
+std::string Func::str() const
 {
     return "<fun " + decl->name.lexeme + ">";
 }

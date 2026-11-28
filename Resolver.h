@@ -6,20 +6,27 @@
 #include "Stmt.h"
 #include <memory>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
 class Resolver : public ExprVisitor, public StmtVisitor {
 private:
     Interpreter &interpreter;
-    std::vector<std::unordered_set<std::string>> scopes;
+    std::vector<std::unordered_set<std::string_view>> scopes;
+    std::unordered_map<const Expr *, int> pending;
 
     enum class FuncType {
-        NONE, FUNCTION
+        NONE, FUNCTION, INITIALIZER, METHOD
     } current_func;
     using enum Resolver::FuncType;
 
+    bool in_class;
     bool in_loop;
+    bool failed;
+
+    void report(const Token &token, std::string_view msg);
 
     void begin_scope();
     void end_scope();
@@ -37,17 +44,21 @@ private:
     void resolve_function(const FuncDeclStmt &func, FuncType type);
 
     virtual void visit(const Assign &o) override;
+    virtual void visit(const Set &o) override;
     virtual void visit(const Logical &o) override;
     virtual void visit(const Binary &o) override;
     virtual void visit(const Unary &o) override;
     virtual void visit(const Call &o) override;
+    virtual void visit(const Get &o) override;
     virtual void visit(const Grouping &o) override;
     virtual void visit(const Literal &o) override;
     virtual void visit(const Variable &o) override;
+    virtual void visit(const This &o) override;
 
     virtual void visit(const ExprStmt &o) override;
     virtual void visit(const VarDeclStmt &o) override;
     virtual void visit(const FuncDeclStmt &o) override;
+    virtual void visit(const ClassDeclStmt &o) override;
     virtual void visit(const BlockStmt &o) override;
     virtual void visit(const IfStmt &o) override;
     virtual void visit(const WhileStmt &o) override;

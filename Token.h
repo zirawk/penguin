@@ -30,8 +30,6 @@ struct Token {
     std::string lexeme;
     Value literal{};
     int line{};
-
-    std::string str() const;
 };
 
 #endif // TOKEN_H

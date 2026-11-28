@@ -6,25 +6,31 @@
 #include <vector>
 
 struct Assign;
+struct Set;
 struct Logical;
 struct Binary;
 struct Unary;
 struct Call;
+struct Get;
 struct Grouping;
 struct Literal;
 struct Variable;
+struct This;
 
 class ExprVisitor {
 public:
     virtual ~ExprVisitor() = default;
     virtual void visit(const Assign &o) = 0;
+    virtual void visit(const Set &o) = 0;
     virtual void visit(const Logical &o) = 0;
     virtual void visit(const Binary &o) = 0;
     virtual void visit(const Unary &o) = 0;
     virtual void visit(const Call &o) = 0;
+    virtual void visit(const Get &o) = 0;
     virtual void visit(const Grouping &o) = 0;
     virtual void visit(const Literal &o) = 0;
     virtual void visit(const Variable &o) = 0;
+    virtual void visit(const This &o) = 0;
 };
 
 struct Expr {
@@ -38,6 +44,18 @@ struct Assign : Expr {
 
     Assign(Token name_, std::unique_ptr<Expr> value_)
         : name(std::move(name_)), value(std::move(value_)) {}
+
+    virtual void accept(ExprVisitor &v) const override
+    { v.visit(*this); }
+};
+
+struct Set : Expr {
+    std::unique_ptr<Expr> object;
+    Token property;
+    std::unique_ptr<Expr> value;
+
+    Set(std::unique_ptr<Expr> object_, Token property_, std::unique_ptr<Expr> value_)
+        : object(std::move(object_)), property(property_), value(std::move(value_)) {}
 
     virtual void accept(ExprVisitor &v) const override
     { v.visit(*this); }
@@ -90,6 +108,17 @@ struct Call : Expr {
     { v.visit(*this); }
 };
 
+struct Get : Expr {
+    std::unique_ptr<Expr> object;
+    Token property;
+
+    Get(std::unique_ptr<Expr> object_, Token property_)
+        : object(std::move(object_)), property(std::move(property_)) {}
+
+    virtual void accept(ExprVisitor &v) const override
+    { v.visit(*this); }
+};
+
 struct Grouping : Expr {
     std::unique_ptr<Expr> expr;
 
@@ -112,6 +141,15 @@ struct Variable : Expr {
     Token name;
 
     Variable(Token name_) : name(std::move(name_)) {}
+
+    virtual void accept(ExprVisitor &v) const override
+    { v.visit(*this); }
+};
+
+struct This : Expr {
+    Token keyword;
+
+    This(Token keyword_) : keyword(std::move(keyword_)) {}
 
     virtual void accept(ExprVisitor &v) const override
     { v.visit(*this); }

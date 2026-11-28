@@ -9,8 +9,6 @@
 #include "Stmt.h"
 #include "Token.h"
 
-struct ParseError {};
-
 class Parser {
     using enum TokenType;
 private:
@@ -42,6 +40,7 @@ private:
     std::unique_ptr<Stmt> declaration();
     std::unique_ptr<VarDeclStmt> variable_declaration();
     std::unique_ptr<FuncDeclStmt> function_declaration(std::string kind);
+    std::unique_ptr<ClassDeclStmt> class_declaration();
     std::unique_ptr<Stmt> statement();
     std::vector<std::unique_ptr<Stmt>> block();
     std::unique_ptr<ExprStmt> expression_statement();

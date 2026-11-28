@@ -9,6 +9,7 @@
 struct ExprStmt;
 struct VarDeclStmt;
 struct FuncDeclStmt;
+struct ClassDeclStmt;
 struct BlockStmt;
 struct IfStmt;
 struct WhileStmt;
@@ -24,6 +25,7 @@ public:
     virtual void visit(const ExprStmt &o) = 0;
     virtual void visit(const VarDeclStmt &o) = 0;
     virtual void visit(const FuncDeclStmt &o) = 0;
+    virtual void visit(const ClassDeclStmt &o) = 0;
     virtual void visit(const BlockStmt &o) = 0;
     virtual void visit(const IfStmt &o) = 0;
     virtual void visit(const WhileStmt &o) = 0;
@@ -54,6 +56,17 @@ struct VarDeclStmt : Stmt {
 
     VarDeclStmt(Token name_, std::unique_ptr<Expr> initializer_)
         : name(std::move(name_)), initializer(std::move(initializer_)) {}
+
+    virtual void accept(StmtVisitor &v) const override
+    { v.visit(*this); }
+};
+
+struct ClassDeclStmt : Stmt {
+    Token name;
+    std::vector<std::unique_ptr<FuncDeclStmt>> methods;
+
+    ClassDeclStmt(Token name_, std::vector<std::unique_ptr<FuncDeclStmt>> methods_)
+        : name(std::move(name_)), methods(std::move(methods_)) {}
 
     virtual void accept(StmtVisitor &v) const override
     { v.visit(*this); }

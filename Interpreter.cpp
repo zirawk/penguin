@@ -1,4 +1,7 @@
 #include "Interpreter.h"
+#include "Class.h"
+#include "Expr.h"
+#include "Instance.h"
 #include "Environment.h"
 #include "Stmt.h"
 #include "Token.h"
@@ -9,6 +12,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -45,7 +49,7 @@ public:
         return duration<double>(steady_clock::now().time_since_epoch()).count();
     }
 
-    virtual std::string str() override
+    virtual std::string str() const override
     { return "<native fun clock>"; }
 };
 }
@@ -58,8 +62,7 @@ Interpreter::Interpreter() : env(std::make_shared<Environment>()), global(env)
 double Interpreter::number(const Value &v, const Token &op)
 {
     if (auto d = std::get_if<double>(&v)) return *d;
-    error(op, "Operand must be a number.");
-    throw RuntimeError{};
+    throw RuntimeError{op, "Operand must be a number."};
 }
 
 Value Interpreter::add(const Value &l, const Value &r, const Token &op)
@@ -67,11 +70,12 @@ Value Interpreter::add(const Value &l, const Value &r, const Token &op)
     auto ld = std::get_if<double>(&l);
     auto rd = std::get_if<double>(&r);
     if (ld && rd) return *ld + *rd;
+
     auto ls = std::get_if<std::string>(&l);
     auto rs = std::get_if<std::string>(&r);
     if (ls && rs) return *ls + *rs;
-    error(op, "Operands must be numbers or strings.");
-    throw RuntimeError{};
+
+    throw RuntimeError{op, "Operands must be numbers or strings."};
 }
 
 Value Interpreter::evaluate(const Expr &expr)
@@ -100,6 +104,20 @@ void Interpreter::visit(const Assign &o)
         global->assign(o.name, val);
     }
     result = std::move(val);
+}
+
+void Interpreter::visit(const Set &o)
+{
+    Value object = evaluate(*o.object);
+
+    if (auto obj = std::get_if<std::shared_ptr<Instance>>(&object)) {
+        Value value = evaluate(*o.value);
+        (*obj)->set(o.property, value);
+        result = std::move(value);
+        return;
+    }
+
+    throw RuntimeError{o.property, "Only instances have fields."};
 }
 
 // 与 Lua 相似，逻辑运算的结果未必是布尔值
@@ -191,17 +209,15 @@ void Interpreter::visit(const Call &o)
     // std::shared_ptr<Callable> *fn
     auto fn = std::get_if<std::shared_ptr<Callable>>(&callee);
     if (!fn) {
-        error(o.rparen, "Calling an uncallable target.");
-        throw RuntimeError{};
+        throw RuntimeError{o.rparen, "Calling an uncallable target."};
     }
 
     // shared_ptr 拷贝
     auto func = *fn;
 
     if (o.args.size() > func->arity()) {
-        error(o.rparen, "Expect no more than " + std::to_string(func->arity())
-                + " arguments but got " + std::to_string(o.args.size()) + ".");
-        throw RuntimeError{};
+        throw RuntimeError{o.rparen, "Expect no more than " + std::to_string(func->arity())
+                + " arguments but got " + std::to_string(o.args.size()) + "."};
     }
 
     std::vector<Value> args;
@@ -211,6 +227,17 @@ void Interpreter::visit(const Call &o)
     }
 
     result = func->call(*this, args);
+}
+
+void Interpreter::visit(const Get &o)
+{
+    auto object = evaluate(*o.object);
+    if (auto obj = std::get_if<std::shared_ptr<Instance>>(&object)) {
+        result = (*obj)->get(o.property);
+        return;
+    }
+
+    throw RuntimeError{o.property, "Only instances have properties."};
 }
 
 void Interpreter::visit(const Grouping &o)
@@ -234,6 +261,16 @@ void Interpreter::visit(const Variable &o)
     }
 }
 
+void Interpreter::visit(const This &o)
+{
+    auto it = locals.find(&o);
+    if (it != locals.end()) {
+        result = env->get_at(it->second, o.keyword);
+    } else {
+        result = global->get(o.keyword);
+    }
+}
+
 void Interpreter::visit(const ExprStmt &o)
 {
     evaluate(*o.expr);
@@ -243,7 +280,7 @@ void Interpreter::visit(const VarDeclStmt &o)
 {
     // 对变量的初始化表达式求值
     Value init = evaluate(*o.initializer);
-    env->define(o.name.lexeme, init);
+    env->define(o.name.lexeme, std::move(init));
 }
 
 void Interpreter::visit(const FuncDeclStmt &o)
@@ -251,7 +288,22 @@ void Interpreter::visit(const FuncDeclStmt &o)
     // 构造Func，传入函数声明和当前环境
     auto func = std::make_shared<Func>(&o, env);
     // 将函数加入当前环境
-    env->define(o.name.lexeme, func);
+    env->define(o.name.lexeme, std::move(func));
+}
+
+void Interpreter::visit(const ClassDeclStmt &o)
+{
+    env->define(o.name.lexeme, std::monostate{});
+
+    std::unordered_map<std::string, std::shared_ptr<Func>> methods;
+    for (const auto &method : o.methods) {
+        auto func = std::make_shared<Func>(method.get(), env);
+        methods[method->name.lexeme] = std::move(func);
+    }
+
+    auto klass = std::make_shared<Class>(o.name.lexeme, std::move(methods));
+    // TODO std::move 会阻止 copy elison 吗？
+    env->assign(o.name, std::move(klass));
 }
 
 void Interpreter::visit(const BlockStmt &o)
@@ -322,9 +374,9 @@ void Interpreter::visit(const PrintStmt &o)
     std::cout << stringify(val) << '\n';
 }
 
-void Interpreter::resolve(const Expr &expr, int depth)
+void Interpreter::commit_locals(std::unordered_map<const Expr *, int> locals_)
 {
-    locals[&expr] = depth;
+    locals = std::move(locals_);
 }
 
 void Interpreter::execute_block(const std::vector<std::unique_ptr<Stmt>> &stmts,
@@ -342,7 +394,7 @@ void Interpreter::interpret(std::vector<std::unique_ptr<Stmt>> stmts)
     try {
         for (unsigned i = first; i < kept_stmts.size(); ++i)
             execute(*kept_stmts[i]);
-    } catch (const RuntimeError &) {
-        // error() 已报告，停止执行剩余语句
+    } catch (const RuntimeError &e) {
+        error(e);
     }
 }

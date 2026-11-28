@@ -14,7 +14,7 @@
 namespace {
 Interpreter interpreter;
 
-void run(std::string source)
+void run(const std::string &source)
 {
     Scanner scanner(source);
     std::vector<Token> tokens = scanner.scan_tokens();

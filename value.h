@@ -8,16 +8,17 @@
 
 class Interpreter;
 class Callable;
+class Instance;
 
 using Value = std::variant<std::monostate, bool, double, std::string,
-                           std::shared_ptr<Callable>>;
+                           std::shared_ptr<Callable>, std::shared_ptr<Instance>>;
 
 class Callable {
 public:
     virtual ~Callable() = default;
     virtual unsigned arity() = 0;
     virtual Value call(Interpreter &interp, const std::vector<Value> &args) = 0;
-    virtual std::string str() = 0;
+    virtual std::string str() const = 0;
 };
 
 constexpr bool boolean(const Value &v)

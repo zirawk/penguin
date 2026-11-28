@@ -15,9 +15,9 @@ Environment *Environment::ancestor(int distance)
     return env;
 }
 
-void Environment::define(const std::string &name, const Value &val)
+void Environment::define(const std::string &name, Value val)
 {
-    values.insert_or_assign(name, val);
+    values.insert_or_assign(name, std::move(val));
 }
 
 // 沿链递归查找变量
@@ -28,19 +28,17 @@ Value Environment::get(const Token &name)
 
     if (outer != nullptr) return outer->get(name);
 
-    error(name, "Undefined variable.");
-    throw RuntimeError{};
+    throw RuntimeError{name, "Undefined variable."};
 }
 
 // 仅在当前环境查找变量
 Value Environment::get_at(int distance, const Token &name)
 {
-    auto vals = ancestor(distance)->values;
-    auto it = vals.find(name.lexeme);
-    if (it != vals.end()) return it->second;
+    Environment *env = ancestor(distance);
+    auto it = env->values.find(name.lexeme);
+    if (it != env->values.end()) return it->second;
 
-    error(name, "Undefined variable.");
-    throw RuntimeError{};
+    throw RuntimeError{name, "Undefined variable."};
 }
 
 // 沿链递归查找变量
@@ -52,20 +50,18 @@ void Environment::assign(const Token &name, const Value &val)
     } else if (outer != nullptr) {
         outer->assign(name, val);
     } else {
-        error(name, "Undefined variable.");
-        throw RuntimeError{};
+        throw RuntimeError{name, "Undefined variable."};
     }
 }
 
 // 仅在当前环境查找变量
 void Environment::assign_at(int distance, const Token &name, const Value &val)
 {
-    auto vals = ancestor(distance)->values;
-    auto it = vals.find(name.lexeme);
-    if (it != vals.end()) {
+    Environment *env = ancestor(distance);
+    auto it = env->values.find(name.lexeme);
+    if (it != env->values.end()) {
         it->second = val;
         return;
     }
-    error(name, "Undefined variable.");
-    throw RuntimeError{};
+    throw RuntimeError{name, "Undefined variable."};
 }

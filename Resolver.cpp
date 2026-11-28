@@ -3,9 +3,16 @@
 #include "Resolver.h"
 #include "Interpreter.h"
 #include <memory>
+#include <string_view>
 
 Resolver::Resolver(Interpreter &interp)
-    : interpreter(interp), current_func(NONE), in_loop(false) {}
+    : interpreter(interp), current_func(NONE), in_class(false), in_loop(false), failed(false) {}
+
+void Resolver::report(const Token &token, std::string_view msg)
+{
+    error(token, msg);
+    failed = true;
+}
 
 void Resolver::begin_scope()
 {
@@ -24,7 +31,7 @@ void Resolver::declare(const Token &name)
     if (it == scope.end()) {
         scope.insert(name.lexeme);
     } else {
-        error(name, "Redeclaration.");
+        report(name, "Redeclaration.");
     }
 }
 
@@ -53,9 +60,13 @@ void Resolver::resolve_statements(const std::vector<std::unique_ptr<Stmt>> &stmt
 // 将 expr 距离最内层的距离传递给 Interpreter
 void Resolver::resolve_local(const Expr &expr, const Token &name)
 {
+    // 若已发生错误，跳过静态绑定
+    if (failed) return;
+
     for (int i = scopes.size() - 1; i >= 0; --i) {
         if (scopes[i].contains(name.lexeme)) {
-            interpreter.resolve(expr, scopes.size() - 1 - i);
+            // interpreter.resolve(expr, scopes.size() - 1 - i);
+            pending[&expr] = scopes.size() - i - 1;
             return;
         }
     }
@@ -84,6 +95,13 @@ void Resolver::visit(const Assign &o)
     resolve_local(o, o.name);
 }
 
+void Resolver::visit(const Set &o)
+{
+    // TODO 这里的顺序是否重要？
+    resolve(o.value);
+    resolve(o.object);
+}
+
 void Resolver::visit(const Logical &o)
 {
     resolve(o.left);
@@ -107,6 +125,12 @@ void Resolver::visit(const Call &o)
     for (const auto &arg : o.args) resolve(arg);
 }
 
+// 查找 property 的行为是动态的，无法静态绑定
+void Resolver::visit(const Get &o)
+{
+    resolve(o.object);
+}
+
 void Resolver::visit(const Grouping &o)
 {
     resolve(o.expr);
@@ -117,6 +141,15 @@ void Resolver::visit(const Literal &) {}
 void Resolver::visit(const Variable &o)
 {
     resolve_local(o, o.name);
+}
+
+void Resolver::visit(const This &o)
+{
+    if (!in_class) {
+        report(o.keyword, "'this' can only be used in classes.");
+        return;
+    }
+    resolve_local(o, o.keyword);
 }
 
 void Resolver::visit(const ExprStmt &o)
@@ -135,6 +168,25 @@ void Resolver::visit(const FuncDeclStmt &o)
     // 函数已在进入作用域时登记，无需重复声明
     // declare(o.name);
     resolve_function(o, FUNCTION);
+}
+
+void Resolver::visit(const ClassDeclStmt &o)
+{
+    declare(o.name);
+
+    bool prev = in_class;
+    in_class = true;
+
+    begin_scope();
+    scopes.back().insert("this");
+    for (const auto &method : o.methods) {
+        FuncType type = METHOD;
+        if (method->name.lexeme == "init") type = INITIALIZER;
+        resolve_function(*method, type);
+    }
+    end_scope();
+
+    in_class = prev;
 }
 
 void Resolver::visit(const BlockStmt &o)
@@ -179,20 +231,27 @@ void Resolver::visit(const ForStmt &o)
 
 void Resolver::visit(const BreakStmt &o)
 {
-    if (!in_loop) error(o.keyword, "'break' not in loop.");
+    if (!in_loop) report(o.keyword, "'break' not in loop.");
 }
 
 void Resolver::visit(const ContinueStmt &o)
 {
-    if (!in_loop) error(o.keyword, "'continue' not in loop.");
+    if (!in_loop) report(o.keyword, "'continue' not in loop.");
 }
 
 void Resolver::visit(const ReturnStmt &o)
 {
     if (current_func == NONE) {
-        error(o.keyword, "'return' not in function.");
+        report(o.keyword, "'return' not in function.");
     }
-    if (o.value) resolve(o.value);
+    
+    if (o.value) {
+        // init 里可以写 return，但不能返回值
+        if (current_func == INITIALIZER) {
+            report(o.keyword, "Can't return a value from an initializer.");
+        }
+        resolve(o.value);
+    }
 }
 
 void Resolver::visit(const PrintStmt &o)
@@ -205,4 +264,6 @@ void Resolver::resolve_program(const std::vector<std::unique_ptr<Stmt>> &stmts)
     begin_scope();
     resolve_statements(stmts);
     end_scope();
+
+    if (!failed) interpreter.commit_locals(std::move(pending));
 }

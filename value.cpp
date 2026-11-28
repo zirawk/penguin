@@ -1,4 +1,5 @@
 #include "value.h"
+#include "Instance.h"
 #include <charconv>
 #include <cmath>
 #include <memory>
@@ -30,5 +31,7 @@ std::string stringify(const Value &v)
         return *s;
     if (auto c = std::get_if<std::shared_ptr<Callable>>(&v))
         return (*c)->str();
+    if (auto i = std::get_if<std::shared_ptr<Instance>>(&v))
+        return (*i)->str();
     return "nil";
 }

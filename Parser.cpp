@@ -52,8 +52,7 @@ const Token &Parser::consume(TokenType type, std::string msg)
         advance();
         return previous();
     }
-    error(peek(), msg);
-    throw ParseError{};
+    throw ParseError{peek(), msg};
 }
 
 std::unique_ptr<Expr> Parser::expression()
@@ -67,15 +66,17 @@ std::unique_ptr<Expr> Parser::assignment()
 
     // 处理赋值表达式
     if (match({EQUAL})) {
-        const Token &equal = previous(); // for error()
+        const Token &equal = previous(); // for ParseError
         auto value = assignment(); // 右结合
-        if (auto var = dynamic_cast<Variable *>(expr.get())) {
+
+        if (auto var = dynamic_cast<Variable *>(expr.get())) { // expr 是变量
             Token name = std::move(var->name);
             return std::make_unique<Assign>(name, std::move(value));
+        } else if (auto get = dynamic_cast<Get *>(expr.get())) { // expr 是实例的成员
+            return std::make_unique<Set>(std::move(get->object), std::move(get->property), std::move(value));
         }
 
-        error(equal, "Invalid assignment target.");
-        throw ParseError{};
+        throw ParseError{equal, "Invalid assignment target."};
     }
 
     return expr;
@@ -158,14 +159,20 @@ std::unique_ptr<Expr> Parser::unary()
     return call();
 }
 
+// 生成 Call 和 Get 的逻辑均在此处
+// 让 Call 的结果可以被 get，Get 的结果可以被 call
 std::unique_ptr<Expr> Parser::call()
 {
     auto expr = primary();
 
     while (true) {
         if (match({LEFT_PAREN})) {
-            // expr 求值结果为函数，生成对应的 Call
+            // expr 应为函数，生成对应的 Call
             expr = finish_call(std::move(expr));
+        } else if (match({DOT})) {
+            // expr 应为实例，生产对应的 Get
+            const Token &property = consume(IDENTIFIER, "Expect property name after '.'.");
+            expr = std::make_unique<Get>(std::move(expr), property);
         } else {
             break;
         }
@@ -181,7 +188,6 @@ std::unique_ptr<Expr> Parser::finish_call(std::unique_ptr<Expr> callee)
         do {
             if (args.size() >= 255) {
                 error(previous(), "Expect no more than 255 arguments.");
-                // TODO throw ParseError{};
             }
             args.push_back(expression());
         } while (match({COMMA}));
@@ -199,6 +205,8 @@ std::unique_ptr<Expr> Parser::primary()
 
     if (match({NUMBER, STRING})) return std::make_unique<Literal>(previous().literal);
 
+    if (match({THIS})) return std::make_unique<This>(previous());
+
     if (match({IDENTIFIER})) return std::make_unique<Variable>(previous());
 
     if (match({LEFT_PAREN})) {
@@ -207,8 +215,7 @@ std::unique_ptr<Expr> Parser::primary()
         return std::make_unique<Grouping>(std::move(expr));
     }
     // Control flow shouldn't reach here
-    error(peek(), "Expect expression.");
-    throw ParseError{};
+    throw ParseError{peek(), "Expect expression."};
 }
 
 void Parser::synchronize()
@@ -235,8 +242,10 @@ std::unique_ptr<Stmt> Parser::declaration()
     try {
         if (match({VAR})) return variable_declaration();
         if (match({FUN})) return function_declaration("function");
+        if (match({CLASS})) return class_declaration();
         return statement();
-    } catch (const ParseError &) {
+    } catch (const ParseError &e) {
+        error(e);
         // 语句作为恢复单位，在此 sync
         synchronize();
         return nullptr;
@@ -252,8 +261,6 @@ std::unique_ptr<VarDeclStmt> Parser::variable_declaration()
     if (match({EQUAL})) initializer = expression();
 
     consume(SEMICOLON, "Expect ';' after variable declaration.");
-    // std::move(name) 不会起到任何作用，name 依然会被拷贝
-    // 原因见 std::move() 实现细节
     return std::make_unique<VarDeclStmt>(name, std::move(initializer));
 }
 
@@ -278,6 +285,21 @@ std::unique_ptr<FuncDeclStmt> Parser::function_declaration(std::string kind)
     auto body = block();
 
     return std::make_unique<FuncDeclStmt>(name, std::move(params), std::move(body));
+}
+
+std::unique_ptr<ClassDeclStmt> Parser::class_declaration()
+{
+    const Token &name = consume(IDENTIFIER, "Expect class name.");
+    consume(LEFT_BRACE, "Expect '{' before class body.");
+
+    std::vector<std::unique_ptr<FuncDeclStmt>> methods;
+    while (peek().type != RIGHT_BRACE && !at_end()) {
+        methods.push_back(function_declaration("method"));
+    }
+
+    consume(RIGHT_BRACE, "Expect '}' after class body.");
+
+    return std::make_unique<ClassDeclStmt>(name, std::move(methods));
 }
 
 std::unique_ptr<Stmt> Parser::statement()

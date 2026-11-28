@@ -1,7 +1,6 @@
 #include "error.h"
 #include "Token.h"
 #include <iostream>
-#include <string_view>
 
 bool has_error = false;
 
@@ -26,5 +25,10 @@ void error(const Token &token, std::string_view message)
     } else {
         report(token.line, " at '" + token.lexeme + "'", message);
     }
+}
+
+void error(const Error &e)
+{
+    error(e.token, e.message);
 }
 

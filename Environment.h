@@ -17,7 +17,7 @@ public:
     Environment();
     Environment(std::shared_ptr<Environment> out);
 
-    void define(const std::string &name, const Value &val);
+    void define(const std::string &name, Value val);
     Value get(const Token &name);
     Value get_at(int distance, const Token &name);
     void assign(const Token &name, const Value &val);
