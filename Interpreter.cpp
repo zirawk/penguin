@@ -8,8 +8,8 @@
 #include "Func.h"
 #include "value.h"
 #include "error.h"
+#include "native/native.h"
 #include <cassert>
-#include <chrono>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -18,6 +18,7 @@
 #include <vector>
 
 namespace {
+
 class EnvGuard {
 private:
     std::shared_ptr<Environment> &slot;
@@ -39,25 +40,11 @@ public:
 struct Break {};
 struct Continue {};
 
-class ClockFunc : public Callable {
-public:
-    virtual unsigned arity() override
-    { return 0; }
-
-    virtual Value call(Interpreter &, const std::vector<Value> &) override
-    {
-        using namespace std::chrono;
-        return duration<double>(steady_clock::now().time_since_epoch()).count();
-    }
-
-    virtual std::string str() const override
-    { return "<native fun clock>"; }
-};
 }
 
 Interpreter::Interpreter() : env(std::make_shared<Environment>()), global(env)
 {
-    global->define("clock", std::make_shared<ClockFunc>());
+    register_native(*global);
 }
 
 double Interpreter::number(const Value &v, const Token &op)
@@ -216,8 +203,9 @@ void Interpreter::visit(const Call &o)
     // shared_ptr 拷贝
     auto func = *fn;
 
-    if (o.args.size() > func->arity()) {
-        throw RuntimeError{o.rparen, "Expect no more than " + std::to_string(func->arity())
+    int arity = func->arity();
+    if (arity >= 0 && o.args.size() > arity) {
+        throw RuntimeError{o.rparen, "Expect no more than " + std::to_string(arity)
                 + " arguments but got " + std::to_string(o.args.size()) + "."};
     }
 
@@ -226,8 +214,17 @@ void Interpreter::visit(const Call &o)
         // 对每个参数求值
         args.push_back(evaluate(*arg));
     }
+    // 填补 nil (arity < 0 不会执行)
+    for (int i = o.args.size(); i < arity; ++i) {
+        args.push_back(std::monostate{});
+    }
 
-    result = func->call(*this, args);
+    try {
+        result = func->call(*this, args);
+    } catch (NativeError &e) {
+        e.line = o.rparen.line;
+        throw e;
+    }
 }
 
 void Interpreter::visit(const Get &o)
@@ -449,6 +446,8 @@ void Interpreter::interpret(std::vector<std::unique_ptr<Stmt>> stmts)
     try {
         for (unsigned i = first; i < kept_stmts.size(); ++i)
             execute(*kept_stmts[i]);
+    } catch (const NativeError &e) {
+        error(e.line, e.func + ": " + e.message);
     } catch (const RuntimeError &e) {
         error(e);
     }

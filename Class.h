@@ -20,8 +20,8 @@ public:
 
     std::shared_ptr<Func> get_method(const std::string &method_name);
 
-    virtual unsigned arity() override;
-    virtual Value call(Interpreter &interp, const std::vector<Value> &args) override;
+    virtual int arity() override;
+    virtual Value call(Interpreter &interp, std::vector<Value> &args) override;
     virtual std::string str() const override;
 };
 

@@ -1,24 +1,54 @@
 #include "AstPrinter.h"
 #include "value.h"
 
+std::string AstPrinter::evaluate(const Expr &expr)
+{
+    expr.accept(*this);
+    return std::move(result);
+}
+
+void AstPrinter::visit(const Assign &o)
+{
+    result = "(= " + o.name.lexeme + ' ' + evaluate(*o.value) + ')';
+}
+
+void AstPrinter::visit(const Set &o)
+{
+    result = "(set " + evaluate(*o.object) + ' ' + o.property.lexeme + ' ' + evaluate(*o.value) + ')';
+}
+
+void AstPrinter::visit(const Logical &o)
+{
+    result = '(' + o.op.lexeme + ' ' + evaluate(*o.left) + ' ' + evaluate(*o.right) + ')';
+}
+
 void AstPrinter::visit(const Binary &o)
 {
-    o.left->accept(*this);
-    auto s1 = result;
-    o.right->accept(*this);
-    auto s2 = result;
-    result = '(' + o.op.lexeme + ' ' + s1 + ' ' + s2 + ')';
+    result = '(' + o.op.lexeme + ' ' + evaluate(*o.left) + ' ' + evaluate(*o.right) + ')';
 }
+
 void AstPrinter::visit(const Unary &o)
 {
-    o.right->accept(*this);
-    result = '(' + o.op.lexeme + ' ' + result + ')';
+    result = '(' + o.op.lexeme + ' ' + evaluate(*o.right) + ')';
+}
+
+void AstPrinter::visit(const Call &o)
+{
+    std::string args("(args");
+    for (const auto &arg : o.args) args += ' ' + evaluate(*arg);
+    args += ')';
+
+    result = "(call " + evaluate(*o.callee) + ' ' + args + ')';
+}
+
+void AstPrinter::visit(const Get &o)
+{
+    result = "(get " + evaluate(*o.object) + ' ' + o.property.lexeme + ')';
 }
 
 void AstPrinter::visit(const Grouping &o)
 {
-    o.expr->accept(*this);
-    result = "(group " + result + ')';
+    result = "(group " + evaluate(*o.expr) + ')';
 }
 
 void AstPrinter::visit(const Literal &o)
@@ -26,11 +56,23 @@ void AstPrinter::visit(const Literal &o)
     result = stringify(o.lit);
 }
 
+void AstPrinter::visit(const Variable &o)
+{
+    result = "(var " + o.name.lexeme + ')';
+}
+
+void AstPrinter::visit(const This &)
+{
+    result = "(this)";
+}
+
+void AstPrinter::visit(const Super &o)
+{
+    result = "(super " + o.method.lexeme + ')';
+}
+
 std::string AstPrinter::print(const Expr &expr)
 {
-    // 同一个AstPrinter可能被多次使用，需清空
-    result.clear();
-    expr.accept(*this);
-    return result;
+    return evaluate(expr);
 }
 

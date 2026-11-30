@@ -16,8 +16,8 @@ using Value = std::variant<std::monostate, bool, double, std::string,
 class Callable {
 public:
     virtual ~Callable() = default;
-    virtual unsigned arity() = 0;
-    virtual Value call(Interpreter &interp, const std::vector<Value> &args) = 0;
+    virtual int arity() = 0;
+    virtual Value call(Interpreter &interp, std::vector<Value> &args) = 0;
     virtual std::string str() const = 0;
 };
 

@@ -9,12 +9,10 @@
 #include "Interpreter.h"
 #include "Token.h"
 #include "error.h"
-#include "AstPrinter.h"
 
 namespace {
-Interpreter interpreter;
 
-void run(const std::string &source)
+void run(Interpreter &interpreter, const std::string &source)
 {
     Scanner scanner(source);
     std::vector<Token> tokens = scanner.scan_tokens();
@@ -30,12 +28,9 @@ void run(const std::string &source)
     if (has_error) return;
 
     interpreter.interpret(std::move(stmts));
-
-    //AstPrinter printer;
-    //std::cout << printer.print(*expr) << '\n';
 }
 
-void run_file(std::string path)
+void run_file(Interpreter &interpreter, std::string path)
 {
     std::ifstream ifs(path);
     if (!ifs) {
@@ -44,31 +39,33 @@ void run_file(std::string path)
     }
     std::stringstream ss;
     ss << ifs.rdbuf();
-    run(ss.str());
+    run(interpreter, ss.str());
     if (has_error) exit(1);
 }
 
-void run_prompt()
+void run_prompt(Interpreter &interpreter)
 {
     std::string line;
     while (true) {
         std::cout << "> ";
         if (!getline(std::cin, line)) break;
-        run(line);
+        run(interpreter, line);
         has_error = false;
     }
 }
+
 } // namespace
 
 int main(int argc, char **argv)
 {
+    Interpreter interpreter;
     if (argc > 2) {
         std::cerr << "Usage: " << argv[0] << " [script]\n";
         return 1;
     } else if (argc == 2) {
-        run_file(argv[1]);
+        run_file(interpreter, argv[1]);
     } else {
-        run_prompt();
+        run_prompt(interpreter);
     }
 
     return 0;

@@ -14,9 +14,11 @@ private:
     std::shared_ptr<Environment> closure;
 public:
     Func(const FuncDeclStmt *decl_, std::shared_ptr<Environment> closure_);
+
     std::shared_ptr<Func> bind(std::shared_ptr<Instance> object);
-    virtual unsigned arity() override;
-    virtual Value call(Interpreter &interp, const std::vector<Value> &args) override;
+
+    virtual int arity() override;
+    virtual Value call(Interpreter &interp, std::vector<Value> &args) override;
     virtual std::string str() const override;
 };
 

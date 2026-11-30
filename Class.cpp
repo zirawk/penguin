@@ -21,14 +21,14 @@ std::shared_ptr<Func> Class::get_method(const std::string &method_name)
 }
 
 // 类的元数即为构造函数的元数
-unsigned Class::arity()
+int Class::arity()
 {
     auto it = methods.find("init");
     if (it != methods.end()) return it->second->arity();
     return 0;
 }
 
-Value Class::call(Interpreter &interp, const std::vector<Value> &args)
+Value Class::call(Interpreter &interp, std::vector<Value> &args)
 {
     auto instance = std::make_shared<Instance>(*this);
     
