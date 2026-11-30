@@ -17,7 +17,6 @@ struct ForStmt;
 struct BreakStmt;
 struct ContinueStmt;
 struct ReturnStmt;
-struct PrintStmt;
 
 class StmtVisitor {
 public:
@@ -33,7 +32,6 @@ public:
     virtual void visit(const BreakStmt &o) = 0;
     virtual void visit(const ContinueStmt &o) = 0;
     virtual void visit(const ReturnStmt &o) = 0;
-    virtual void visit(const PrintStmt &o) = 0;
 };
 
 struct Stmt {
@@ -173,15 +171,6 @@ struct ReturnStmt : Stmt {
 
     ReturnStmt(Token keyword_, std::unique_ptr<Expr> value_)
         : keyword(std::move(keyword_)), value(std::move(value_)) {}
-
-    virtual void accept(StmtVisitor &v) const override
-    { v.visit(*this); }
-};
-
-struct PrintStmt : Stmt {
-    std::unique_ptr<Expr> expr;
-
-    PrintStmt(std::unique_ptr<Expr> expr_) : expr(std::move(expr_)) {}
 
     virtual void accept(StmtVisitor &v) const override
     { v.visit(*this); }

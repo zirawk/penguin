@@ -417,12 +417,6 @@ void Interpreter::visit(const ReturnStmt &o)
     throw Return{val};
 }
 
-void Interpreter::visit(const PrintStmt &o)
-{
-    Value val = evaluate(*o.expr);
-    std::cout << stringify(val) << '\n';
-}
-
 void Interpreter::commit_locals(std::unordered_map<const Expr *, int> locals_)
 {
     locals.merge(locals_);

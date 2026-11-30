@@ -51,7 +51,6 @@ private:
     std::unique_ptr<ContinueStmt> continue_statement();
     std::unique_ptr<ReturnStmt> return_statement();
     std::unique_ptr<ForStmt> for_statement();
-    std::unique_ptr<PrintStmt> print_statement();
 
     void synchronize();
 public:

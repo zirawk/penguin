@@ -233,8 +233,8 @@ void Parser::synchronize()
         if (previous().type == SEMICOLON) return;
 
         switch (peek().type) {
-        case CLASS: case FUN:    case FOR: case IF:
-        case PRINT: case RETURN: case VAR: case WHILE:
+        case CLASS:  case FUN: case FOR:   case IF:
+        case RETURN: case VAR: case WHILE:
             return;
         default:
             break;
@@ -318,7 +318,6 @@ std::unique_ptr<ClassDeclStmt> Parser::class_declaration()
 
 std::unique_ptr<Stmt> Parser::statement()
 {
-    if (match({PRINT})) return print_statement();
     if (match({LEFT_BRACE})) return block_statement();
     if (match({IF})) return if_statement();
     if (match({WHILE})) return while_statement();
@@ -419,13 +418,6 @@ std::unique_ptr<ReturnStmt> Parser::return_statement()
     if (peek().type != SEMICOLON) value = expression();
     consume(SEMICOLON, "Expect ';' after return value.");
     return std::make_unique<ReturnStmt>(token, std::move(value));
-}
-
-std::unique_ptr<PrintStmt> Parser::print_statement()
-{
-    auto value = expression();
-    consume(SEMICOLON, "Expect ';' after value.");
-    return std::make_unique<PrintStmt>(std::move(value));
 }
 
 std::vector<std::unique_ptr<Stmt>> Parser::parse()

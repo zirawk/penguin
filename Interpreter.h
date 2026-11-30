@@ -53,7 +53,6 @@ private:
     virtual void visit(const BreakStmt &o) override;
     virtual void visit(const ContinueStmt &o) override;
     virtual void visit(const ReturnStmt &o) override;
-    virtual void visit(const PrintStmt &o) override;
 public:
     Interpreter();
 

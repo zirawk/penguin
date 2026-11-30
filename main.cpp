@@ -58,6 +58,7 @@ void run_prompt(Interpreter &interpreter)
 
 int main(int argc, char **argv)
 {
+    std::ios::sync_with_stdio(false);
     Interpreter interpreter;
     if (argc > 2) {
         std::cerr << "Usage: " << argv[0] << " [script]\n";

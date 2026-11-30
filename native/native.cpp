@@ -30,6 +30,7 @@ void register_defs(Environment &e, std::span<const NativeDef> defs)
 
 void register_native(Environment &e)
 {
+    register_io(e);
     register_math(e);
     register_time(e);
 }

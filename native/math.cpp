@@ -14,7 +14,7 @@ double num(const Value &v, const char *func)
 }
 
 const NativeDef defs[] = {
-    { "sqrt", 1, [](Interpreter &, const std::vector<Value> &args) -> Value
+    { "sqrt", 1, [](Interpreter &, std::vector<Value> &args) -> Value
         { return sqrt(num(args[0], "sqrt")); } },
 };
 

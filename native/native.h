@@ -15,7 +15,7 @@ struct NativeError {
 
 class NativeFunc : public Callable {
 public:
-    using Body = std::function<Value(Interpreter &, const std::vector<Value> &)>;
+    using Body = std::function<Value(Interpreter &, std::vector<Value> &)>;
 
     const std::string name;
     const int arity_;
@@ -35,6 +35,7 @@ struct NativeDef {
     NativeFunc::Body body;
 };
 
+void register_io(Environment &e);
 void register_math(Environment &e);
 void register_time(Environment &e);
 

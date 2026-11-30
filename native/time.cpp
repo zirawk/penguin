@@ -6,7 +6,7 @@
 namespace {
 
 const NativeDef defs[] = {
-    {"clock", 0, [](Interpreter &, const std::vector<Value> &) -> Value
+    { "clock", 0, [](Interpreter &, std::vector<Value> &) -> Value
         {
             using namespace std::chrono;
             return duration<double>(steady_clock::now().time_since_epoch()).count();

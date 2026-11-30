@@ -7,7 +7,7 @@
 #include <vector>
 #include <string_view>
 
-constexpr std::array<std::pair<std::string_view, TokenType>, 18> keywords = {{
+constexpr std::array<std::pair<std::string_view, TokenType>, 17> keywords = {{
     { "and", TokenType::AND },
     { "break", TokenType::BREAK },
     { "class", TokenType::CLASS },
@@ -19,7 +19,6 @@ constexpr std::array<std::pair<std::string_view, TokenType>, 18> keywords = {{
     { "if", TokenType::IF },
     { "nil", TokenType::NIL },
     { "or", TokenType::OR },
-    { "print", TokenType::PRINT },
     { "return", TokenType::RETURN },
     { "super", TokenType::SUPER },
     { "this", TokenType::THIS },

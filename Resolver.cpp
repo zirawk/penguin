@@ -286,11 +286,6 @@ void Resolver::visit(const ReturnStmt &o)
     }
 }
 
-void Resolver::visit(const PrintStmt &o)
-{
-    resolve(o.expr);
-}
-
 void Resolver::resolve_program(const std::vector<std::unique_ptr<Stmt>> &stmts)
 {
     begin_scope();
