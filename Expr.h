@@ -16,6 +16,7 @@ struct Grouping;
 struct Literal;
 struct Variable;
 struct This;
+struct Super;
 
 class ExprVisitor {
 public:
@@ -31,6 +32,7 @@ public:
     virtual void visit(const Literal &o) = 0;
     virtual void visit(const Variable &o) = 0;
     virtual void visit(const This &o) = 0;
+    virtual void visit(const Super &o) = 0;
 };
 
 struct Expr {
@@ -150,6 +152,17 @@ struct This : Expr {
     Token keyword;
 
     This(Token keyword_) : keyword(std::move(keyword_)) {}
+
+    virtual void accept(ExprVisitor &v) const override
+    { v.visit(*this); }
+};
+
+struct Super : Expr {
+    Token keyword;
+    Token method;
+
+    Super(Token keyword_, Token method_)
+        : keyword(std::move(keyword_)), method(std::move(method_)) {}
 
     virtual void accept(ExprVisitor &v) const override
     { v.visit(*this); }

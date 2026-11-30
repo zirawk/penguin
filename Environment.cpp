@@ -1,6 +1,7 @@
 #include "Environment.h"
 #include "error.h"
 #include <memory>
+#include <optional>
 
 Environment::Environment() : outer(nullptr) {}
 
@@ -31,7 +32,7 @@ Value Environment::get(const Token &name)
     throw RuntimeError{name, "Undefined variable."};
 }
 
-// 仅在当前环境查找变量
+// 仅在指定环境查找变量
 Value Environment::get_at(int distance, const Token &name)
 {
     Environment *env = ancestor(distance);
@@ -39,6 +40,14 @@ Value Environment::get_at(int distance, const Token &name)
     if (it != env->values.end()) return it->second;
 
     throw RuntimeError{name, "Undefined variable."};
+}
+
+std::optional<Value> Environment::find_at(int distance, const std::string &name)
+{
+    Environment *env = ancestor(distance);
+    auto it = env->values.find(name);
+    if (it != env->values.end()) return it->second;
+    return std::nullopt;
 }
 
 // 沿链递归查找变量
@@ -54,7 +63,7 @@ void Environment::assign(const Token &name, const Value &val)
     }
 }
 
-// 仅在当前环境查找变量
+// 仅在指定环境查找变量
 void Environment::assign_at(int distance, const Token &name, const Value &val)
 {
     Environment *env = ancestor(distance);

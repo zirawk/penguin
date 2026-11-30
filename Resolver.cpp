@@ -6,7 +6,8 @@
 #include <string_view>
 
 Resolver::Resolver(Interpreter &interp)
-    : interpreter(interp), current_func(NONE), in_class(false), in_loop(false), failed(false) {}
+    : interpreter(interp), current_func(FuncType::NONE), current_class(ClassType::NONE),
+      in_loop(false), failed(false) {}
 
 void Resolver::report(const Token &token, std::string_view msg)
 {
@@ -35,6 +36,11 @@ void Resolver::declare(const Token &name)
     }
 }
 
+void Resolver::resolve(const Expr &expr)
+{
+    expr.accept(*this);
+}
+
 void Resolver::resolve(const std::unique_ptr<Expr> &expr)
 {
     expr->accept(*this);
@@ -50,14 +56,14 @@ void Resolver::resolve_statements(const std::vector<std::unique_ptr<Stmt>> &stmt
     // 解析前，扫描所有函数声明并登记
     for (const auto &stmt : stmts) {
         // dynamic_cast 不加 const 是安全的，因 stmt.get() 返回非 const 指针
-        if (auto *f = dynamic_cast<FuncDeclStmt *>(stmt.get()))
+        if (auto f = dynamic_cast<FuncDeclStmt *>(stmt.get()))
             declare(f->name);
     }
 
     for (const auto &stmt : stmts) resolve(stmt);
 }
 
-// 将 expr 距离最内层的距离传递给 Interpreter
+// 将 expr 距离最内层的距离保存到 pending
 void Resolver::resolve_local(const Expr &expr, const Token &name)
 {
     // 若已发生错误，跳过静态绑定
@@ -145,10 +151,21 @@ void Resolver::visit(const Variable &o)
 
 void Resolver::visit(const This &o)
 {
-    if (!in_class) {
+    if (current_class == ClassType::NONE) {
         report(o.keyword, "'this' can only be used in classes.");
         return;
     }
+    resolve_local(o, o.keyword);
+}
+
+void Resolver::visit(const Super &o)
+{
+    if (current_class != ClassType::SUBCLASS) {
+        report(o.keyword, "'super' can only be used in subclasses.");
+        return;
+    }
+    // super 是静态绑定的，但 super.method 不是
+    // 解释时先拿到 super 所指的类，再处理 method
     resolve_local(o, o.keyword);
 }
 
@@ -167,26 +184,41 @@ void Resolver::visit(const FuncDeclStmt &o)
 {
     // 函数已在进入作用域时登记，无需重复声明
     // declare(o.name);
-    resolve_function(o, FUNCTION);
+    resolve_function(o, FuncType::FUNCTION);
 }
 
 void Resolver::visit(const ClassDeclStmt &o)
 {
     declare(o.name);
 
-    bool prev = in_class;
-    in_class = true;
+    ClassType prev = current_class;
+    current_class = ClassType::CLASS;
+
+    if (o.superclass) {
+        current_class = ClassType::SUBCLASS;
+
+        if (o.superclass->name.lexeme == o.name.lexeme) {
+            report(o.superclass->name, "A class can't inherit from itself.");
+        }
+
+        resolve(*o.superclass);
+
+        begin_scope();
+        scopes.back().insert("super");
+    }
 
     begin_scope();
     scopes.back().insert("this");
     for (const auto &method : o.methods) {
-        FuncType type = METHOD;
-        if (method->name.lexeme == "init") type = INITIALIZER;
+        FuncType type = FuncType::METHOD;
+        if (method->name.lexeme == "init") type = FuncType::INITIALIZER;
         resolve_function(*method, type);
     }
     end_scope();
 
-    in_class = prev;
+    if (o.superclass) end_scope();
+
+    current_class = prev;
 }
 
 void Resolver::visit(const BlockStmt &o)
@@ -241,13 +273,13 @@ void Resolver::visit(const ContinueStmt &o)
 
 void Resolver::visit(const ReturnStmt &o)
 {
-    if (current_func == NONE) {
+    if (current_func == FuncType::NONE) {
         report(o.keyword, "'return' not in function.");
     }
     
     if (o.value) {
         // init 里可以写 return，但不能返回值
-        if (current_func == INITIALIZER) {
+        if (current_func == FuncType::INITIALIZER) {
             report(o.keyword, "Can't return a value from an initializer.");
         }
         resolve(o.value);

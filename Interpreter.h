@@ -39,6 +39,7 @@ private:
     virtual void visit(const Literal &o) override;
     virtual void visit(const Variable &o) override;
     virtual void visit(const This &o) override;
+    virtual void visit(const Super &o) override;
 
     // Visit statements
     virtual void visit(const ExprStmt &o) override;

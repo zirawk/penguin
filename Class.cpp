@@ -3,13 +3,20 @@
 #include <memory>
 #include <unordered_map>
 
-Class::Class(std::string name_, std::unordered_map<std::string, std::shared_ptr<Func>> methods_)
-    : methods(std::move(methods_)), name(std::move(name_)) {}
+Class::Class(std::string name_,
+             std::shared_ptr<Class> superclass_,
+             std::unordered_map<std::string, std::shared_ptr<Func>> methods_)
+    : methods(std::move(methods_)),
+      name(std::move(name_)),
+      superclass(std::move(superclass_)) {}
 
-std::shared_ptr<Func> Class::get_method(const std::string &name)
+std::shared_ptr<Func> Class::get_method(const std::string &method_name)
 {
-    auto it = methods.find(name);
+    auto it = methods.find(method_name);
     if (it != methods.end()) return it->second;
+
+    if (superclass) return superclass->get_method(method_name);
+
     return nullptr;
 }
 

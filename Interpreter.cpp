@@ -8,6 +8,7 @@
 #include "Func.h"
 #include "value.h"
 #include "error.h"
+#include <cassert>
 #include <chrono>
 #include <iostream>
 #include <memory>
@@ -263,12 +264,41 @@ void Interpreter::visit(const Variable &o)
 
 void Interpreter::visit(const This &o)
 {
-    auto it = locals.find(&o);
-    if (it != locals.end()) {
-        result = env->get_at(it->second, o.keyword);
-    } else {
-        result = global->get(o.keyword);
-    }
+    // Resolver 已保证：只要 this 能通过静态检查
+    // locals 一定含有对应的键
+    // 且对于 this 而言，层数是确定的，不应回落到全局
+    result = env->get_at(locals.at(&o), o.keyword);
+
+    //auto it = locals.find(&o);
+    //if (it != locals.end()) {
+    //    result = env->get_at(it->second, o.keyword);
+    //} else {
+    //    result = global->get(o.keyword);
+    //}
+}
+
+// 通过查 locals 拿到 super 所指的类
+// 再动态查找类中的 method
+void Interpreter::visit(const Super &o)
+{
+    // Resolver 已保证键存在
+    int distance = locals.at(&o);
+
+    // Resolver 已保证：只要 super 能通过静态检查
+    // super 和 this 一定分别在 distance 和 distance-1 层
+    auto super = env->find_at(distance, "super");
+    auto self = env->find_at(distance - 1, "this");
+    assert(super && self);
+
+    // 理论上，这里的转换不会失败
+    auto superclass = std::dynamic_pointer_cast<Class>(
+            std::get<std::shared_ptr<Callable>>(*super));
+    auto object = std::get<std::shared_ptr<Instance>>(*self);
+
+    auto method = superclass->get_method(o.method.lexeme);
+    if (!method) throw RuntimeError{o.method, "Undefined method."};
+
+    result = method->bind(object);
 }
 
 void Interpreter::visit(const ExprStmt &o)
@@ -291,18 +321,40 @@ void Interpreter::visit(const FuncDeclStmt &o)
     env->define(o.name.lexeme, std::move(func));
 }
 
+// super 指向的类仅与其所在类有关
+// super 永远指向其所在类的父类
+// 因此在解释类的声明时，就要给类中每个方法传入带 super 的环境
 void Interpreter::visit(const ClassDeclStmt &o)
 {
+    std::shared_ptr<Class> superclass = nullptr;
+    if (o.superclass) {
+        // evaluate 若返回，变量一定存在
+        Value val = evaluate(*o.superclass);
+        // Value 特化为 Callable
+        auto callable = std::get_if<std::shared_ptr<Callable>>(&val);
+        // Callable 特化为 Class
+        if (callable) superclass = std::dynamic_pointer_cast<Class>(*callable);
+
+        if (!superclass) throw RuntimeError{o.superclass->name, "Superclass should be a class."};
+    }
+
     env->define(o.name.lexeme, std::monostate{});
+
+    std::shared_ptr<Environment> method_env = env;
+    // 若存在父类，套一层带 super 的环境
+    if (superclass) {
+        method_env = std::make_shared<Environment>(env);
+        method_env->define("super", superclass);
+    }
 
     std::unordered_map<std::string, std::shared_ptr<Func>> methods;
     for (const auto &method : o.methods) {
-        auto func = std::make_shared<Func>(method.get(), env);
+        // 以 method 为函数定义，传入环境，构造 func
+        auto func = std::make_shared<Func>(method.get(), method_env);
         methods[method->name.lexeme] = std::move(func);
     }
 
-    auto klass = std::make_shared<Class>(o.name.lexeme, std::move(methods));
-    // TODO std::move 会阻止 copy elison 吗？
+    auto klass = std::make_shared<Class>(o.name.lexeme, std::move(superclass), std::move(methods));
     env->assign(o.name, std::move(klass));
 }
 
@@ -376,7 +428,10 @@ void Interpreter::visit(const PrintStmt &o)
 
 void Interpreter::commit_locals(std::unordered_map<const Expr *, int> locals_)
 {
-    locals = std::move(locals_);
+    locals.merge(locals_);
+    // AST 中每个 Expr 只被解析一次，地址不会被复用
+    // 所以 pending 和 locals 不应有交集
+    assert(locals_.empty());
 }
 
 void Interpreter::execute_block(const std::vector<std::unique_ptr<Stmt>> &stmts,

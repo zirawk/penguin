@@ -3,3 +3,4 @@
 -I.
 -Wall
 -Wextra
+-Wshadow

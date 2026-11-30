@@ -12,10 +12,13 @@ private:
     std::unordered_map<std::string, std::shared_ptr<Func>> methods;
 public:
     const std::string name;
+    const std::shared_ptr<Class> superclass;
 
-    Class(std::string name_, std::unordered_map<std::string, std::shared_ptr<Func>> methods_);
+    Class(std::string name_,
+          std::shared_ptr<Class> superclass_,
+          std::unordered_map<std::string, std::shared_ptr<Func>> methods_);
 
-    std::shared_ptr<Func> get_method(const std::string &name);
+    std::shared_ptr<Func> get_method(const std::string &method_name);
 
     virtual unsigned arity() override;
     virtual Value call(Interpreter &interp, const std::vector<Value> &args) override;

@@ -55,10 +55,9 @@ private:
 
     void synchronize();
 public:
-    Parser(std::vector<Token> tokens);
+    Parser(std::vector<Token> tokens_);
 
-    // 尽管目前所有 error() 的位置都会 throw RuntimeError
-    // 仍不建议在 has_error == true 的情况下执行 parse() 产生的 AST
+    // 不应在 has_error == true 的情况下执行 parse() 产生的 AST
     std::vector<std::unique_ptr<Stmt>> parse();
 };
 

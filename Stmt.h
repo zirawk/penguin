@@ -63,10 +63,15 @@ struct VarDeclStmt : Stmt {
 
 struct ClassDeclStmt : Stmt {
     Token name;
+    std::unique_ptr<Variable> superclass;
     std::vector<std::unique_ptr<FuncDeclStmt>> methods;
 
-    ClassDeclStmt(Token name_, std::vector<std::unique_ptr<FuncDeclStmt>> methods_)
-        : name(std::move(name_)), methods(std::move(methods_)) {}
+    ClassDeclStmt(Token name_,
+                  std::unique_ptr<Variable> superclass_,
+                  std::vector<std::unique_ptr<FuncDeclStmt>> methods_)
+        : name(std::move(name_)),
+          superclass(std::move(superclass_)),
+          methods(std::move(methods_)) {}
 
     virtual void accept(StmtVisitor &v) const override
     { v.visit(*this); }
@@ -77,8 +82,12 @@ struct FuncDeclStmt : Stmt {
     std::vector<Token> params;
     std::vector<std::unique_ptr<Stmt>> body;
 
-    FuncDeclStmt(Token name_, std::vector<Token> params_, std::vector<std::unique_ptr<Stmt>> body_)
-        : name(std::move(name_)), params(std::move(params_)), body(std::move(body_)) {}
+    FuncDeclStmt(Token name_,
+                 std::vector<Token> params_,
+                 std::vector<std::unique_ptr<Stmt>> body_)
+        : name(std::move(name_)),
+          params(std::move(params_)),
+          body(std::move(body_)) {}
 
     virtual void accept(StmtVisitor &v) const override
     { v.visit(*this); }
@@ -99,8 +108,12 @@ struct IfStmt : Stmt {
     std::unique_ptr<Stmt> then_stmt;
     std::unique_ptr<Stmt> else_stmt;
 
-    IfStmt(std::unique_ptr<Expr> condition_, std::unique_ptr<Stmt> then_stmt_, std::unique_ptr<Stmt> else_stmt_)
-        : condition(std::move(condition_)), then_stmt(std::move(then_stmt_)), else_stmt(std::move(else_stmt_)) {}
+    IfStmt(std::unique_ptr<Expr> condition_,
+           std::unique_ptr<Stmt> then_stmt_,
+           std::unique_ptr<Stmt> else_stmt_)
+        : condition(std::move(condition_)),
+          then_stmt(std::move(then_stmt_)),
+          else_stmt(std::move(else_stmt_)) {}
 
     virtual void accept(StmtVisitor &v) const override
     { v.visit(*this); }
@@ -123,10 +136,14 @@ struct ForStmt : Stmt {
     std::unique_ptr<Expr> increment;
     std::unique_ptr<Stmt> body;
 
-    ForStmt(std::unique_ptr<Stmt> initializer_, std::unique_ptr<Expr> condition_,
-            std::unique_ptr<Expr> increment_, std::unique_ptr<Stmt> body_)
-        : initializer(std::move(initializer_)), condition(std::move(condition_)),
-          increment(std::move(increment_)), body(std::move(body_)) {}
+    ForStmt(std::unique_ptr<Stmt> initializer_,
+            std::unique_ptr<Expr> condition_,
+            std::unique_ptr<Expr> increment_,
+            std::unique_ptr<Stmt> body_)
+        : initializer(std::move(initializer_)),
+          condition(std::move(condition_)),
+          increment(std::move(increment_)),
+          body(std::move(body_)) {}
 
     virtual void accept(StmtVisitor &v) const override
     { v.visit(*this);}

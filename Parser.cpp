@@ -9,8 +9,8 @@
 #include <variant>
 #include <vector>
 
-Parser::Parser(std::vector<Token> tokens)
-    : tokens(std::move(tokens)), current(0) {}
+Parser::Parser(std::vector<Token> tokens_)
+    : tokens(std::move(tokens_)), current(0) {}
 
 bool Parser::at_end()
 {
@@ -206,6 +206,13 @@ std::unique_ptr<Expr> Parser::primary()
     if (match({NUMBER, STRING})) return std::make_unique<Literal>(previous().literal);
 
     if (match({THIS})) return std::make_unique<This>(previous());
+    
+    if (match({SUPER})) {
+        const Token &kw = previous();
+        consume(DOT, "Expect '.' after 'super'.");
+        const Token &method = consume(IDENTIFIER, "Expect superclass method name.");
+        return std::make_unique<Super>(kw, method);
+    }
 
     if (match({IDENTIFIER})) return std::make_unique<Variable>(previous());
 
@@ -290,6 +297,13 @@ std::unique_ptr<FuncDeclStmt> Parser::function_declaration(std::string kind)
 std::unique_ptr<ClassDeclStmt> Parser::class_declaration()
 {
     const Token &name = consume(IDENTIFIER, "Expect class name.");
+
+    std::unique_ptr<Variable> superclass = nullptr;
+    if (match({LESS})) {
+        const Token &sc = consume(IDENTIFIER, "Expect superclass name.");
+        superclass = std::make_unique<Variable>(sc);
+    }
+
     consume(LEFT_BRACE, "Expect '{' before class body.");
 
     std::vector<std::unique_ptr<FuncDeclStmt>> methods;
@@ -299,7 +313,7 @@ std::unique_ptr<ClassDeclStmt> Parser::class_declaration()
 
     consume(RIGHT_BRACE, "Expect '}' after class body.");
 
-    return std::make_unique<ClassDeclStmt>(name, std::move(methods));
+    return std::make_unique<ClassDeclStmt>(name, std::move(superclass), std::move(methods));
 }
 
 std::unique_ptr<Stmt> Parser::statement()

@@ -5,7 +5,6 @@
 #include "Interpreter.h"
 #include "Stmt.h"
 #include <memory>
-#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -20,9 +19,11 @@ private:
     enum class FuncType {
         NONE, FUNCTION, INITIALIZER, METHOD
     } current_func;
-    using enum Resolver::FuncType;
 
-    bool in_class;
+    enum class ClassType {
+        NONE, CLASS, SUBCLASS
+    } current_class;
+
     bool in_loop;
     bool failed;
 
@@ -32,6 +33,7 @@ private:
     void end_scope();
     void declare(const Token &name);
 
+    void resolve(const Expr &expr);
     void resolve(const std::unique_ptr<Expr> &expr);
     void resolve(const std::unique_ptr<Stmt> &stmt);
     void resolve_statements(const std::vector<std::unique_ptr<Stmt>> &stmts);
@@ -54,6 +56,7 @@ private:
     virtual void visit(const Literal &o) override;
     virtual void visit(const Variable &o) override;
     virtual void visit(const This &o) override;
+    virtual void visit(const Super &o) override;
 
     virtual void visit(const ExprStmt &o) override;
     virtual void visit(const VarDeclStmt &o) override;
