@@ -22,6 +22,18 @@ std::string NativeFunc::str() const
     return "<native fun " + name + ">";
 }
 
+double num(const Value &v, const char *func)
+{
+    if (auto d = std::get_if<double>(&v)) return *d;
+    throw NativeError{func, "Expect number.", 0};
+}
+
+std::string str(const Value &v, const char *func)
+{
+    if (auto s = std::get_if<std::string>(&v)) return *s;
+    throw NativeError{func, "Expect string.", 0};
+}
+
 void register_defs(Environment &e, std::span<const NativeDef> defs)
 {
     for (const auto &def : defs)
@@ -30,7 +42,10 @@ void register_defs(Environment &e, std::span<const NativeDef> defs)
 
 void register_native(Environment &e)
 {
+    register_type(e);
     register_io(e);
+    register_string(e);
     register_math(e);
     register_time(e);
+    register_db(e);
 }

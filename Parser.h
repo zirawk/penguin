@@ -47,12 +47,15 @@ private:
     std::unique_ptr<BlockStmt> block_statement();
     std::unique_ptr<IfStmt> if_statement();
     std::unique_ptr<WhileStmt> while_statement();
+    std::unique_ptr<ForStmt> for_statement();
     std::unique_ptr<BreakStmt> break_statement();
     std::unique_ptr<ContinueStmt> continue_statement();
     std::unique_ptr<ReturnStmt> return_statement();
-    std::unique_ptr<ForStmt> for_statement();
 
+    // 负责出错后跳过
     void synchronize();
+    // 负责出错后决策
+    void recover();
 public:
     Parser(std::vector<Token> tokens_);
 

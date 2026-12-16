@@ -35,9 +35,16 @@ struct NativeDef {
     NativeFunc::Body body;
 };
 
+// 按特定类型取值，类型不匹配则报错
+double num(const Value &v, const char *func);
+std::string str(const Value &v, const char *func);
+
+void register_type(Environment &e);
 void register_io(Environment &e);
+void register_string(Environment &e);
 void register_math(Environment &e);
 void register_time(Environment &e);
+void register_db(Environment &e);
 
 void register_defs(Environment &e, std::span<const NativeDef> defs);
 

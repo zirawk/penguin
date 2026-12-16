@@ -3,6 +3,7 @@
 #include "Stmt.h"
 #include "Token.h"
 #include "error.h"
+#include <cassert>
 #include <initializer_list>
 #include <memory>
 #include <string>
@@ -24,7 +25,7 @@ const Token &Parser::peek()
 
 const Token &Parser::previous()
 {
-    // TODO 该函数被调用时，current有可能为0吗？
+    assert(current > 0);
     return tokens[current - 1];
 }
 
@@ -225,25 +226,6 @@ std::unique_ptr<Expr> Parser::primary()
     throw ParseError{peek(), "Expect expression."};
 }
 
-void Parser::synchronize()
-{
-    advance();
-
-    while (!at_end()) {
-        if (previous().type == SEMICOLON) return;
-
-        switch (peek().type) {
-        case CLASS:  case FUN: case FOR:   case IF:
-        case RETURN: case VAR: case WHILE:
-            return;
-        default:
-            break;
-        }
-
-        advance();
-    }
-}
-
 std::unique_ptr<Stmt> Parser::declaration()
 {
     try {
@@ -253,8 +235,7 @@ std::unique_ptr<Stmt> Parser::declaration()
         return statement();
     } catch (const ParseError &e) {
         error(e);
-        // 语句作为恢复单位，在此 sync
-        synchronize();
+        recover();
         return nullptr;
     }
 }
@@ -308,7 +289,17 @@ std::unique_ptr<ClassDeclStmt> Parser::class_declaration()
 
     std::vector<std::unique_ptr<FuncDeclStmt>> methods;
     while (peek().type != RIGHT_BRACE && !at_end()) {
-        methods.push_back(function_declaration("method"));
+        // 每个方法单独恢复，防止一个方法出错连带丢掉后面的方法
+        int before = current;
+        try {
+            methods.push_back(function_declaration("method"));
+        } catch (const ParseError &e) {
+            error(e);
+            recover();
+            // function_declaration() 并不能消耗 sync 可能停留在的关键字上
+            // 因此，没有前进时需要跳过一个 token，避免死循环
+            if (current == before) advance();
+        }
     }
 
     consume(RIGHT_BRACE, "Expect '}' after class body.");
@@ -331,10 +322,9 @@ std::unique_ptr<Stmt> Parser::statement()
 std::vector<std::unique_ptr<Stmt>> Parser::block()
 {
     std::vector<std::unique_ptr<Stmt>> stmts;
-    // 为什么不 !match({RIGHT_BRACE}) && !at_end()
-    // 若这样做，就不能直接 consume 而要取 previous() 来判断是哪种情形
     while (peek().type != RIGHT_BRACE && !at_end()) {
-        stmts.push_back(declaration());
+        if (auto stmt = declaration())
+            stmts.push_back(std::move(stmt));
     }
     consume(RIGHT_BRACE, "Expect '}' after block.");
     return stmts;
@@ -420,12 +410,72 @@ std::unique_ptr<ReturnStmt> Parser::return_statement()
     return std::make_unique<ReturnStmt>(token, std::move(value));
 }
 
+void Parser::synchronize()
+{
+    int depth = 0;
+
+    while (!at_end()) {
+        switch (peek().type) {
+        case LEFT_BRACE:
+            ++depth;
+            break;
+        case RIGHT_BRACE:
+            // 原所在块结尾
+            // '}' 留给 *外层* 处理
+            if (depth == 0) return;
+            // 一个完整的块跳完了，出错的语句到此为止
+            if (--depth == 0) {
+                advance();
+                return;
+            }
+            break;
+        case SEMICOLON:
+            // 事实上，只有在未曾进入任何新块的条件下才会进入这条分支
+            // 否则在上面 --depth == 0 处已经返回了
+            if (depth == 0) {
+                advance();
+                return;
+            }
+            break;
+        case CLASS:  case FUN: case FOR:   case IF:
+        case RETURN: case VAR: case WHILE:
+            if (depth == 0) return;
+            break;
+        default:
+            break;
+        }
+
+        advance();
+    }
+}
+
+void Parser::recover()
+{
+    if (peek().type == LEFT_BRACE) {
+        try {
+            statement();
+            if (match({ELSE})) statement(); // TODO
+        } catch (const ParseError &e) {
+            error(e);
+            recover();
+        }
+        return;
+    }
+
+    synchronize();
+}
+
 std::vector<std::unique_ptr<Stmt>> Parser::parse()
 {
     std::vector<std::unique_ptr<Stmt>> stmts;
     while (!at_end()) {
-        if (auto stmt = declaration())
+        if (auto stmt = declaration()) {
             stmts.push_back(std::move(stmt));
+        } else if (peek().type == RIGHT_BRACE) {
+            // 发生错误，且 sync 停在 '}' 上，且来到顶层
+            // 跳过 '}' 防止死循环
+            advance();
+        }
     }
     return stmts;
 }
