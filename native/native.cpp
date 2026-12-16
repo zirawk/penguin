@@ -47,5 +47,5 @@ void register_native(Environment &e)
     register_string(e);
     register_math(e);
     register_time(e);
-    register_db(e);
+    register_sqlite(e);
 }

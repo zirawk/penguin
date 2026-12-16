@@ -44,7 +44,7 @@ void register_io(Environment &e);
 void register_string(Environment &e);
 void register_math(Environment &e);
 void register_time(Environment &e);
-void register_db(Environment &e);
+void register_sqlite(Environment &e);
 
 void register_defs(Environment &e, std::span<const NativeDef> defs);
 
