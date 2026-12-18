@@ -23,8 +23,7 @@ std::shared_ptr<Func> Class::get_method(const std::string &method_name)
 // 类的元数即为构造函数的元数
 int Class::arity()
 {
-    auto it = methods.find("init");
-    if (it != methods.end()) return it->second->arity();
+    if (auto init = get_method("init")) return init->arity();
     return 0;
 }
 
@@ -32,10 +31,9 @@ Value Class::call(Interpreter &interp, std::vector<Value> &args)
 {
     auto instance = std::make_shared<Instance>(*this);
     
-    auto it = methods.find("init");
-    if (it != methods.end()) {
+    if (auto init = get_method("init")) {
         // 为 init 方法绑定指向实例的 this 并调用
-        it->second->bind(instance)->call(interp, args);
+        init->bind(instance)->call(interp, args);
     }
 
     // 局部变量，隐式移动/NVRO
