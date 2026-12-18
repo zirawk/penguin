@@ -88,9 +88,34 @@ void Scanner::add_token(TokenType type)
 
 void Scanner::string()
 {
+    std::string value;
+
     while (peek() != '"' && !at_end()) {
-        if (peek() == '\n') ++line;
+        char c = peek();
         ++current;
+
+        if (c == '\\') { // 转义序列
+            if (at_end()) break;
+
+            char esc = peek();
+            ++current;
+
+            switch (esc) {
+            case '\\': value += '\\'; break;
+            case 'n':  value += '\n'; break;
+            case 'r':  value += '\r'; break;
+            case 't':  value += '\t'; break;
+            case '"':  value += '"';  break;
+            default: // 无效的转义序列
+                error(line, "Invalid escape sequence.");
+                // 若为换行符还要增加行号
+                if (esc == '\n') ++line;
+                break;
+            }
+        } else {
+            if (c == '\n') ++line;
+            value += c;
+        }
     }
 
     if (at_end()) {
@@ -100,8 +125,7 @@ void Scanner::string()
     // current -> "
 
     ++current;
-    // [start + 1, current - 1) => npos == current - start - 2
-    add_token(STRING, std::string(source.substr(start + 1, current - start - 2)));
+    add_token(STRING, std::move(value));
 }
 
 void Scanner::number()
