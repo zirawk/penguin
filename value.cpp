@@ -13,8 +13,9 @@ std::string number_to_string(double v)
     if (std::isnan(v)) return "nan";
     if (std::isinf(v)) return v < 0 ? "-inf" : "inf";
 
-    char buf[64];
-    auto [ptr, ec] = std::to_chars(buf, buf + sizeof(buf), v);
+    char buf[400];
+    auto format = v == std::floor(v) ? std::chars_format::fixed : std::chars_format::general;
+    auto [ptr, ec] = std::to_chars(buf, buf + sizeof(buf), v, format);
     if (ec != std::errc{}) return std::to_string(v);
     return std::string(buf, ptr);
 }
